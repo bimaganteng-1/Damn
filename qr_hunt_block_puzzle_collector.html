@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Hunt &amp; Block Puzzle Collector — Expo 20 Kampus</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- HTML5 QR Code Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <!-- jsQR Library untuk pemindaian gambar/foto QR dari galeri -->
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+    <!-- QRCode.js Generator Library (Khusus Panel Admin Panitia) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
+                        'scan-line': 'scanLine 2.2s linear infinite',
+                        'shimmer': 'shimmer 2.5s infinite linear',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.4) rotateY(90deg)' },
+                            '70%': { opacity: '1', transform: 'scale(1.06) rotateY(-8deg)' },
+                            '100%': { opacity: '1', transform: 'scale(1) rotateY(0deg)' },
+                        },
+                        scanLine: {
+                            '0%': { top: '8%', opacity: '0.2' },
+                            '50%': { opacity: '1' },
+                            '100%': { top: '92%', opacity: '0.2' },
+                        },
+                        shimmer: {
+                            '0%': { transform: 'translateX(-100%)' },
+                            '100%': { transform: 'translateX(100%)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Kustomisasi tampilan pemindai kamera agar rapi di dalam bingkai */
+        #qr-reader {
+            border: none !important;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        #qr-reader video {
+            object-fit: cover !important;
+            border-radius: 1rem;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        #qr-reader__dashboard_section_csr span,
+        #qr-reader__dashboard_section_swaplink {
+            display: none !important;
+        }
+        #qr-reader__scan_region {
+            background: #09090b;
+        }
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        /* Mode cetak khusus 20 QR Code di Panel Admin */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-qr-area, #print-qr-area * {
+                visibility: visible;
+            }
+            #print-qr-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #ffffff !important;
+                color: #09090b !important;
+                padding: 16px;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white antialiased">
+
+    <!-- Efek Cahaya Latar Belakang -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+        <div class="absolute -top-32 -left-32 w-80 h-80 bg-indigo-600/20 rounded-full blur-[110px]"></div>
+        <div class="absolute top-1/2 -right-32 w-80 h-80 bg-amber-500/10 rounded-full blur-[110px]"></div>
+        <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-purple-600/15 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Header Atas -->
+    <header class="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80 no-print">
+        <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-amber-500 p-0.5 shadow-lg shadow-indigo-500/20 shrink-0">
+                    <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-5 h-5 text-indigo-400"></i>
+                    </div>
+                </div>
+                <div class="min-w-0">
+                    <h1 id="ui-event-title" class="font-extrabold text-sm sm:text-base tracking-tight bg-gradient-to-r from-white via-indigo-200 to-amber-200 bg-clip-text text-transparent truncate">
+                        EXPO CAMPUS 20 KAMPUS
+                    </h1>
+                    <p id="ui-event-subtitle" class="text-[11px] text-slate-400 font-medium truncate">
+                        Kumpulkan 20 Blok Puzzle Kampus &amp; Klaim Hadiahmu!
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <!-- Indikator Jumlah Blok Terkumpul -->
+                <div id="header-badge" class="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 flex items-center gap-1 text-xs font-bold text-amber-400">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span id="header-count">0/20</span>
+                </div>
+
+                <!-- Tombol Akses Panel Admin -->
+                <button onclick="openAdminGate()" title="Panel Admin Panitia" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1 transition-all active:scale-95">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Admin</span>
+                </button>
+
+                <!-- Tombol Reset Progres -->
+                <button onclick="openResetModal()" title="Reset Progres" class="p-1.5 rounded-xl bg-slate-900 hover:bg-rose-950/60 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 transition-all active:scale-95">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-28">
+
+        <!-- =========================================================
+             VIEW 1: PAPAN PUZZLE 20 BLOK (5x4) & DAFTAR 20 KAMPUS
+             ========================================================= -->
+        <section id="view-board" class="space-y-4">
+
+            <!-- Kartu Progres -->
+            <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Progres Blok Puzzle</span>
+                    <div class="flex items-center gap-2">
+                        <span id="progress-percent" class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300">0%</span>
+                        <span id="progress-text" class="text-sm font-extrabold text-amber-400">0 / 20</span>
+                    </div>
+                </div>
+                <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                    <div id="progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 transition-all duration-700 ease-out relative overflow-hidden">
+                        <div class="absolute inset-0 bg-white/25 animate-shimmer"></div>
+                    </div>
+                </div>
+                <p id="mission-hint" class="mt-2.5 text-xs text-slate-400 flex items-center gap-1.5">
+                    <i data-lucide="compass" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
+                    <span>Pindai QR di 20 stan perguruan tinggi untuk melengkapi gambar!</span>
+                </p>
+            </div>
+
+            <!-- Banner Kemenangan Saat 20/20 Terkumpul -->
+            <div id="victory-banner" class="hidden p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-purple-500/20 to-indigo-500/20 border border-amber-400/50 shadow-lg shadow-amber-500/10">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-md">
+                            <i data-lucide="trophy" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-extrabold text-sm text-amber-300">SELURUH 20 BLOK TERKUMPUL!</h3>
+                            <p class="text-xs text-slate-300">Buka sertifikat &amp; kode voucher hadiah kamu sekarang.</p>
+                        </div>
+                    </div>
+                    <button onclick="openRewardModal()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/25 transition-all active:scale-95 shrink-0">
+                        Voucher
+                    </button>
+                </div>
+            </div>
+
+            <!-- Papan Puzzle 5x4 (20 Blok) -->
+            <div class="relative p-3 sm:p-4 rounded-3xl bg-slate-900/95 border border-slate-800 shadow-2xl">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-xs font-bold text-slate-300 tracking-wide">PAPAN PUZZLE 5×4 (20 BLOK)</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-medium">Ketuk blok untuk info kampus</span>
+                </div>
+
+                <div id="puzzle-grid" class="grid grid-cols-5 gap-1.5 transition-all duration-700 aspect-[5/4] w-full rounded-2xl overflow-hidden bg-slate-950 p-1.5 border border-slate-800/80 perspective-1000">
+                    <!-- 20 Kepingan Puzzle dirender via JavaScript -->
+                </div>
+            </div>
+
+            <!-- Daftar 20 Perguruan Tinggi & Pencarian -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-1 gap-2">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Daftar 20 Perguruan Tinggi</h2>
+                    <div class="relative">
+                        <input id="search-booth-input" oninput="renderCampusList()" type="text" placeholder="Cari nama kampus..." class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white w-40 sm:w-48">
+                    </div>
+                </div>
+                <div id="campus-list" class="grid grid-cols-1 gap-2">
+                    <!-- Daftar 20 kampus dirender via JavaScript -->
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 2: PEMINDAI QR (KAMERA LIVE + FOTO/GALERI + MANUAL)
+             ========================================================= -->
+        <section id="view-scan" class="hidden space-y-4">
+            <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-center space-y-1">
+                <h2 class="font-extrabold text-base text-white">Scan QR Code Stan Kampus</h2>
+                <p class="text-xs text-slate-400">Arahkan kamera ke QR Code stan atau pilih foto QR dari galeri HP.</p>
+            </div>
+
+            <!-- Viewport Kamera -->
+            <div class="relative rounded-3xl overflow-hidden bg-slate-900 border-2 border-indigo-500/40 shadow-2xl aspect-square max-h-[340px] mx-auto flex items-center justify-center">
+                <div id="qr-reader" class="w-full h-full"></div>
+
+                <!-- Bingkai Bidik Kamera -->
+                <div id="scanner-overlay" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <div class="w-52 h-52 relative">
+                        <div class="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-amber-400 rounded-tl-xl"></div>
+                        <div class="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-amber-400 rounded-tr-xl"></div>
+                        <div class="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-amber-400 rounded-bl-xl"></div>
+                        <div class="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-amber-400 rounded-br-xl"></div>
+                        <div class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_12px_#fbbf24] animate-scan-line"></div>
+                    </div>
+                </div>
+
+                <!-- Fallback Saat Kamera Live Dibatasi / Tidak Tersedia -->
+                <div id="camera-status-box" class="hidden absolute inset-0 bg-slate-950/95 p-5 flex flex-col items-center justify-center text-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                        <i data-lucide="camera-off" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="font-bold text-sm text-white">Kamera Live Tidak Aktif</h3>
+                    <p class="text-xs text-slate-400 max-w-xs leading-relaxed">
+                        Gunakan tombol <strong class="text-amber-300">Scan dari Foto / Galeri</strong> di bawah atau ketik kode stan secara manual.
+                    </p>
+                    <label for="qr-file-input" class="cursor-pointer mt-1 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold flex items-center gap-2 shadow-lg transition-all active:scale-95">
+                        <i data-lucide="image-plus" class="w-4 h-4"></i>
+                        <span>Scan dari Foto / Galeri</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Wadah Tersembunyi untuk Pemindaian File Gambar -->
+            <div id="qr-file-reader" class="hidden"></div>
+            <canvas id="qr-image-canvas" class="hidden"></canvas>
+
+            <!-- Kontrol Scan Foto/Galeri, Kamera & Input Manual -->
+            <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
+                <div>
+                    <input id="qr-file-input" type="file" accept="image/*" capture="environment" onchange="handleQrImageFile(event)" class="hidden">
+                    <label for="qr-file-input" class="cursor-pointer w-full py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95">
+                        <i data-lucide="image-plus" class="w-4 h-4"></i>
+                        <span>Scan dari Foto / Galeri</span>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btn-toggle-cam" onclick="toggleCamera()" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-95">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span id="btn-cam-text">Segarkan Kamera Live</span>
+                    </button>
+                </div>
+
+                <!-- Input Kode Manual -->
+                <div class="pt-2 border-t border-slate-800/80">
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1.5">Input kode QR stan secara manual:</label>
+                    <form onsubmit="handleManualCode(event)" class="flex gap-2">
+                        <input id="manual-code-input" type="text" placeholder="Contoh: KAMPUS_01 atau STAN_1" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white uppercase font-mono">
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs transition-all active:scale-95">
+                            Klaim
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             VIEW 3: PANEL ADMIN PANITIA (TERPROTEKSI PIN)
+             ========================================================= -->
+        <section id="view-admin" class="hidden space-y-4">
+            <div class="p-4 rounded-2xl bg-gradient-to-r from-indigo-950 to-slate-900 border border-indigo-500/40 flex items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-indigo-300">Mode Panitia Aktif</span>
+                    </div>
+                    <h2 class="font-extrabold text-base text-white mt-0.5">Panel Admin Expo 20 Kampus</h2>
+                </div>
+                <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 border border-slate-700 text-xs font-bold text-slate-300 hover:text-rose-300 flex items-center gap-1.5">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Keluar</span>
+                </button>
+            </div>
+
+            <!-- Sub-Navigasi Panel Admin -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-900 border border-slate-800">
+                <button onclick="switchAdminSubTab('general')" id="admin-tab-general" class="py-2 px-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all">
+                    Acara &amp; Gambar
+                </button>
+                <button onclick="switchAdminSubTab('campuses')" id="admin-tab-campuses" class="py-2 px-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all">
+                    20 Kampus
+                </button>
+                <button onclick="switchAdminSubTab('print')" id="admin-tab-print" class="py-2 px-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all">
+                    Cetak QR &amp; Log
+                </button>
+            </div>
+
+            <!-- Sub-Tab 1: Pengaturan Acara & Gambar Puzzle -->
+            <div id="admin-sub-general" class="space-y-4">
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
+                        <span>Pengaturan Acara &amp; Sertifikat</span>
+                    </h3>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Judul Acara</label>
+                            <input id="admin-input-title" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Subjudul Acara</label>
+                            <input id="admin-input-subtitle" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">Pesan Sertifikat / Voucher Hadiah</label>
+                            <textarea id="admin-input-reward-msg" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">PIN Panel Admin (Minimal 4 Karakter)</label>
+                            <input id="admin-input-pin" type="text" maxlength="8" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-xs text-white font-mono">
+                        </div>
+                    </div>
+                    <button onclick="saveAdminGeneralSettings()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg transition-all active:scale-95">
+                        Simpan Pengaturan
+                    </button>
+                </div>
+
+                <!-- Gambar Puzzle Kustom & Preset -->
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                        <i data-lucide="image" class="w-4 h-4 text-amber-400"></i>
+                        <span>Gambar Puzzle (Otomatis 20 Blok 5×4)</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400">
+                        Pilih preset ilustrasi atau unggah gambar sendiri (rasio 5:4 disarankan) agar terpotong otomatis menjadi 20 kepingan.
+                    </p>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setPuzzleTheme('campus')" id="theme-btn-campus" class="p-2 rounded-xl border text-center text-[11px] font-bold transition-all">
+                            🎓 Edu Expo
+                        </button>
+                        <button onclick="setPuzzleTheme('cosmic')" id="theme-btn-cosmic" class="p-2 rounded-xl border text-center text-[11px] font-bold transition-all">
+                            💎 Kristal Emas
+                        </button>
+                        <button onclick="setPuzzleTheme('nusantara')" id="theme-btn-nusantara" class="p-2 rounded-xl border text-center text-[11px] font-bold transition-all">
+                            🌅 Nusantara
+                        </button>
+                    </div>
+
+                    <div class="pt-1">
+                        <label for="admin-upload-puzzle-img" class="cursor-pointer w-full py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-indigo-500/50 text-indigo-300 font-bold text-xs flex items-center justify-center gap-2 transition-all">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            <span>Upload Gambar Puzzle Kustom</span>
+                        </label>
+                        <input id="admin-upload-puzzle-img" type="file" accept="image/*" onchange="handleCustomPuzzleUpload(event)" class="hidden">
+                    </div>
+
+                    <div id="custom-img-preview-box" class="hidden p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <img id="custom-img-thumb" src="" alt="Preview Gambar Kustom" class="w-12 h-10 object-cover rounded-lg border border-slate-700">
+                            <span class="text-[11px] text-emerald-400 font-semibold truncate">Gambar Kustom Aktif</span>
+                        </div>
+                        <button onclick="removeCustomPuzzleImage()" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-bold">
+                            Hapus
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-Tab 2: Manajemen 20 Kampus -->
+            <div id="admin-sub-campuses" class="hidden space-y-3">
+                <div class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2">
+                    <span class="text-xs text-slate-300 font-semibold">Edit Nama Kampus, Kode QR &amp; Status Blok</span>
+                    <button onclick="restoreDefault20Campuses()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold">
+                        Reset Default
+                    </button>
+                </div>
+                <div id="admin-campus-editor-list" class="space-y-2.5">
+                    <!-- Editor 20 kampus dirender via JavaScript -->
+                </div>
+                <button onclick="saveAdminCampusEdits()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-lg transition-all active:scale-95">
+                    Simpan Perubahan 20 Kampus
+                </button>
+            </div>
+
+            <!-- Sub-Tab 3: Cetak QR Massal, Unduh PNG & Log Aktivitas -->
+            <div id="admin-sub-print" class="hidden space-y-4">
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-sm text-white">20 QR Code Stan Kampus</h3>
+                            <p class="text-[11px] text-slate-400">Unduh PNG per kampus atau cetak seluruh 20 QR Code.</p>
+                        </div>
+                        <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0 shadow-lg">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Cetak Semua QR</span>
+                        </button>
+                    </div>
+
+                    <div id="print-qr-area" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2">
+                        <!-- 20 Kartu QR siap cetak dirender via JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Log Aktivitas Pemindaian Real-time -->
+                <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-emerald-400"></i>
+                            <span>Log Aktivitas Pemindaian</span>
+                        </h3>
+                        <button onclick="clearScanLogs()" class="text-[11px] text-rose-400 hover:underline font-semibold">Bersihkan Log</button>
+                    </div>
+                    <div id="admin-scan-logs" class="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                        <!-- Log pemindaian dirender via JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Navigasi Bawah Peserta -->
+    <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/90 backdrop-blur-lg border-t border-slate-800/90 no-print">
+        <div class="max-w-xl mx-auto px-3 py-2 flex items-center justify-around">
+            <button onclick="switchTab('board')" id="nav-board" class="nav-btn flex-1 py-2 px-2 rounded-2xl flex flex-col items-center gap-1 text-indigo-400 bg-indigo-500/10 transition-all">
+                <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                <span class="text-[11px] font-bold">Papan Puzzle</span>
+            </button>
+
+            <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn flex-1 py-2 px-2 rounded-2xl flex flex-col items-center gap-1 text-slate-400 hover:text-white transition-all">
+                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                <span class="text-[11px] font-bold">Scan QR</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Wadah Notifikasi Toast -->
+    <div id="toast-container" class="fixed top-16 inset-x-0 z-50 pointer-events-none flex flex-col items-center px-4 gap-2 no-print"></div>
+
+    <!-- Modal Login PIN Admin -->
+    <div id="admin-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-xs w-full p-5 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center">
+                <i data-lucide="lock-keyhole" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-extrabold text-base text-white">Akses Panel Admin</h3>
+                <p class="text-xs text-slate-400">Masukkan PIN panitia untuk mengelola acara &amp; QR.</p>
+            </div>
+            <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+                <input id="admin-pin-input" type="password" inputmode="numeric" placeholder="••••" class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-indigo-500 focus:outline-none text-center font-mono text-lg tracking-widest text-white">
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeAdminPinModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">
+                        Masuk
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Detail Kampus -->
+    <div id="campus-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 animate-pop-in">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="modal-campus-badge" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 font-mono font-bold text-xs">BLOK #1</span>
+                    <span id="modal-campus-status" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 font-semibold text-xs">Terkunci</span>
+                </div>
+                <button onclick="closeCampusModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div>
+                <h3 id="modal-campus-title" class="font-extrabold text-lg text-white leading-snug">Nama Perguruan Tinggi</h3>
+                <p id="modal-campus-code-label" class="text-xs text-amber-400 font-mono font-semibold mt-1">KAMPUS_01</p>
+            </div>
+
+            <p id="modal-campus-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
+                Informasi stan perguruan tinggi.
+            </p>
+
+            <div class="flex gap-2 pt-1">
+                <button id="modal-action-scan" onclick="closeCampusModal(); switchTab('scan');" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i>
+                    <span>Buka Pemindai QR</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Sertifikat & Voucher Kemenangan (20/20) -->
+    <div id="reward-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950 border-2 border-amber-400/60 rounded-3xl max-w-sm w-full p-6 shadow-2xl shadow-amber-500/20 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                <i data-lucide="award" class="w-9 h-9"></i>
+            </div>
+
+            <div class="space-y-1">
+                <span class="px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[10px] font-extrabold uppercase tracking-widest">
+                    Misi Selesai • 20/20 Kampus
+                </span>
+                <h2 class="font-extrabold text-xl text-white pt-1">Sertifikat Penjelajah Kampus!</h2>
+                <p id="reward-custom-message" class="text-xs text-slate-300 leading-relaxed">
+                    Selamat! Kamu telah mengumpulkan seluruh 20 blok puzzle perguruan tinggi. Tunjukkan kartu ini ke meja panitia untuk menukarkan hadiah.
+                </p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-950/90 border border-dashed border-amber-400/60 space-y-2">
+                <span class="text-[10px] uppercase tracking-widest text-slate-400 font-bold block">Kode Voucher Hadiah</span>
+                <div class="flex items-center justify-center gap-2">
+                    <span id="voucher-code" class="font-mono font-extrabold text-lg tracking-wider text-amber-400 select-all">EXPO20-XXXX</span>
+                    <button onclick="copyVoucherCode()" title="Salin Kode" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all active:scale-90">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <p id="voucher-timestamp" class="text-[10px] text-slate-500">Diselesaikan pada: -</p>
+            </div>
+
+            <button onclick="closeRewardModal()" class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-lg transition-all active:scale-95">
+                Lihat Gambar Puzzle Utuh
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Konfirmasi Reset Progres -->
+    <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-xs w-full p-5 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-extrabold text-base text-white">Reset Progres Puzzle?</h3>
+                <p class="text-xs text-slate-400">Semua blok yang telah terkumpul akan kembali terkunci (0/20).</p>
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">
+                    Batal
+                </button>
+                <button onclick="confirmResetProgress()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs">
+                    Ya, Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * DATA 20 PERGURUAN TINGGI SESUAI URUTAN RESMI (1 - 20)
+         */
+        const DEFAULT_20_CAMPUSES = [
+            { id: 1,  code: "KAMPUS_01", name: "Universitas Negeri Surabaya",               desc: "Kunjungi stan Universitas Negeri Surabaya dan pindai QR resmi untuk membuka Blok #1." },
+            { id: 2,  code: "KAMPUS_02", name: "Universitas Negeri Sunan Ampel Surabaya",   desc: "Kunjungi stan Universitas Negeri Sunan Ampel Surabaya dan pindai QR resmi untuk membuka Blok #2." },
+            { id: 3,  code: "KAMPUS_03", name: "ISI Surakarta",                             desc: "Kunjungi stan ISI Surakarta dan pindai QR resmi untuk membuka Blok #3." },
+            { id: 4,  code: "KAMPUS_04", name: "Universitas Jember",                        desc: "Kunjungi stan Universitas Jember dan pindai QR resmi untuk membuka Blok #4." },
+            { id: 5,  code: "KAMPUS_05", name: "Politeknik Perkapalan Negeri Surabaya",     desc: "Kunjungi stan Politeknik Perkapalan Negeri Surabaya dan pindai QR resmi untuk membuka Blok #5." },
+            { id: 6,  code: "KAMPUS_06", name: "Universitas PGRI Jombang",                  desc: "Kunjungi stan Universitas PGRI Jombang dan pindai QR resmi untuk membuka Blok #6." },
+            { id: 7,  code: "KAMPUS_07", name: "STIKES PEMKAB Jombang",                     desc: "Kunjungi stan STIKES PEMKAB Jombang dan pindai QR resmi untuk membuka Blok #7." },
+            { id: 8,  code: "KAMPUS_08", name: "UPN “Veteran” Jawa Timur",                  desc: "Kunjungi stan UPN “Veteran” Jawa Timur dan pindai QR resmi untuk membuka Blok #8." },
+            { id: 9,  code: "KAMPUS_09", name: "Politeknik Negeri Malang",                  desc: "Kunjungi stan Politeknik Negeri Malang dan pindai QR resmi untuk membuka Blok #9." },
+            { id: 10, code: "KAMPUS_10", name: "Universitas Brawijaya",                     desc: "Kunjungi stan Universitas Brawijaya dan pindai QR resmi untuk membuka Blok #10." },
+            { id: 11, code: "KAMPUS_11", name: "Universitas Negeri Malang",                 desc: "Kunjungi stan Universitas Negeri Malang dan pindai QR resmi untuk membuka Blok #11." },
+            { id: 12, code: "KAMPUS_12", name: "Universitas Airlangga",                     desc: "Kunjungi stan Universitas Airlangga dan pindai QR resmi untuk membuka Blok #12." },
+            { id: 13, code: "KAMPUS_13", name: "Universitas Darul Ulum Jombang",            desc: "Kunjungi stan Universitas Darul Ulum Jombang dan pindai QR resmi untuk membuka Blok #13." },
+            { id: 14, code: "KAMPUS_14", name: "Politeknik Negeri Banyuwangi",              desc: "Kunjungi stan Politeknik Negeri Banyuwangi dan pindai QR resmi untuk membuka Blok #14." },
+            { id: 15, code: "KAMPUS_15", name: "Universitas Trunojoyo Madura",              desc: "Kunjungi stan Universitas Trunojoyo Madura dan pindai QR resmi untuk membuka Blok #15." },
+            { id: 16, code: "KAMPUS_16", name: "Politeknik Negeri Madiun",                  desc: "Kunjungi stan Politeknik Negeri Madiun dan pindai QR resmi untuk membuka Blok #16." },
+            { id: 17, code: "KAMPUS_17", name: "Politeknik Negeri Jember",                  desc: "Kunjungi stan Politeknik Negeri Jember dan pindai QR resmi untuk membuka Blok #17." },
+            { id: 18, code: "KAMPUS_18", name: "Universitas Hasyim Asy'ari Jombang",        desc: "Kunjungi stan Universitas Hasyim Asy'ari Jombang dan pindai QR resmi untuk membuka Blok #18." },
+            { id: 19, code: "KAMPUS_19", name: "Universitas Kadiri",                        desc: "Kunjungi stan Universitas Kadiri dan pindai QR resmi untuk membuka Blok #19." },
+            { id: 20, code: "KAMPUS_20", name: "IIK Bhakti Wiyata Kediri",                  desc: "Kunjungi stan IIK Bhakti Wiyata Kediri dan pindai QR resmi untuk membuka Blok #20." }
+        ];
+
+        const STORAGE_KEY = 'qr_hunt_20_campuses_v1';
+        const GRID_COLS = 5;
+        const GRID_ROWS = 4;
+        const TOTAL_BLOCKS = 20;
+
+        let appConfig = {
+            eventTitle: "EXPO CAMPUS 20 KAMPUS",
+            eventSubtitle: "Kumpulkan 20 Blok Puzzle Kampus & Klaim Hadiahmu!",
+            rewardMessage: "Selamat! Kamu telah mengumpulkan seluruh 20 blok puzzle perguruan tinggi. Tunjukkan kartu ini ke meja panitia untuk menukarkan hadiah.",
+            adminPin: "1234",
+            puzzleTheme: "campus",
+            customImageData: null,
+            campuses: JSON.parse(JSON.stringify(DEFAULT_20_CAMPUSES))
+        };
+
+        let appState = {
+            unlockedIds: [],
+            newlyUnlockedId: null,
+            voucherCode: null,
+            completedAt: null,
+            scanLogs: []
+        };
+
+        let isAdminAuthenticated = false;
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let lastScannedText = "";
+        let lastScanTime = 0;
+
+        /**
+         * MENGHASILKAN POTONGAN GAMBAR PUZZLE UNTUK BLOK KE-N (5x4 = 20 BLOK)
+         */
+        function getPuzzlePieceGraphic(pieceIndex) {
+            if (appConfig.customImageData) {
+                const col = pieceIndex % GRID_COLS;
+                const row = Math.floor(pieceIndex / GRID_COLS);
+                const posX = GRID_COLS > 1 ? (col / (GRID_COLS - 1)) * 100 : 0;
+                const posY = GRID_ROWS > 1 ? (row / (GRID_ROWS - 1)) * 100 : 0;
+                return `
+                    <div class="w-full h-full bg-no-repeat"
+                         style="background-image: url('${appConfig.customImageData}');
+                                background-size: ${GRID_COLS * 100}% ${GRID_ROWS * 100}%;
+                                background-position: ${posX}% ${posY}%;">
+                    </div>
+                `;
+            }
+
+            const totalW = GRID_COLS * 100; // 500
+            const totalH = GRID_ROWS * 100; // 400
+            const col = pieceIndex % GRID_COLS;
+            const row = Math.floor(pieceIndex / GRID_COLS);
+            const vx = col * 100;
+            const vy = row * 100;
+            const cx = totalW / 2;
+            const cy = totalH / 2;
+
+            const palettes = {
+                campus: {
+                    sky1: "#0f172a", sky2: "#1e1b4b", sky3: "#312e81",
+                    accent1: "#38bdf8", accent2: "#fbbf24", accent3: "#a855f7",
+                    hill1: "#1e293b", hill2: "#020617"
+                },
+                cosmic: {
+                    sky1: "#1e1b4b", sky2: "#4c1d95", sky3: "#701a75",
+                    accent1: "#f472b6", accent2: "#fde047", accent3: "#38bdf8",
+                    hill1: "#311042", hill2: "#090d16"
+                },
+                nusantara: {
+                    sky1: "#451a03", sky2: "#9a3412", sky3: "#b45309",
+                    accent1: "#fde047", accent2: "#34d399", accent3: "#fb923c",
+                    hill1: "#14532d", hill2: "#052e16"
+                }
+            };
+
+            const p = palettes[appConfig.puzzleTheme] || palettes.campus;
+
+            return `
+                <svg viewBox="${vx} ${vy} 100 100" class="w-full h-full block select-none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="bg-${pieceIndex}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${p.sky1}"/>
+                            <stop offset="55%" stop-color="${p.sky2}"/>
+                            <stop offset="100%" stop-color="${p.sky3}"/>
+                        </linearGradient>
+                        <linearGradient id="emblem-${pieceIndex}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${p.accent1}"/>
+                            <stop offset="50%" stop-color="${p.accent3}"/>
+                            <stop offset="100%" stop-color="${p.accent2}"/>
+                        </linearGradient>
+                    </defs>
+
+                    <rect x="0" y="0" width="${totalW}" height="${totalH}" fill="url(#bg-${pieceIndex})"/>
+                    <circle cx="${cx}" cy="${cy - 10}" r="160" fill="none" stroke="${p.accent1}" stroke-width="2" stroke-dasharray="8 6" opacity="0.45"/>
+                    <circle cx="${cx}" cy="${cy - 10}" r="120" fill="none" stroke="${p.accent2}" stroke-width="2.5" opacity="0.6"/>
+                    <circle cx="${cx}" cy="${cy - 95}" r="42" fill="${p.accent2}" opacity="0.9"/>
+                    <circle cx="${cx}" cy="${cy - 95}" r="58" fill="${p.accent2}" opacity="0.2"/>
+
+                    <circle cx="45" cy="42" r="3.5" fill="#fef08a"/>
+                    <circle cx="135" cy="30" r="2.5" fill="#ffffff" opacity="0.85"/>
+                    <circle cx="365" cy="35" r="3" fill="#38bdf8"/>
+                    <circle cx="455" cy="48" r="4" fill="#fde047"/>
+                    <circle cx="55" cy="145" r="3" fill="#e879f9"/>
+                    <circle cx="155" cy="120" r="2.5" fill="#fde047"/>
+                    <circle cx="345" cy="125" r="3" fill="#34d399"/>
+                    <circle cx="445" cy="150" r="3.5" fill="#38bdf8"/>
+
+                    <rect x="35" y="${totalH - 165}" width="75" height="90" rx="4" fill="${p.hill1}" opacity="0.85"/>
+                    <polygon points="30,${totalH - 165} 72.5,${totalH - 195} 115,${totalH - 165}" fill="${p.accent1}" opacity="0.6"/>
+                    <rect x="${totalW - 110}" y="${totalH - 165}" width="75" height="90" rx="4" fill="${p.hill1}" opacity="0.85"/>
+                    <polygon points="${totalW - 115},${totalH - 165} ${totalW - 72.5},${totalH - 195} ${totalW - 30},${totalH - 165}" fill="${p.accent2}" opacity="0.6"/>
+
+                    <polygon points="${cx},${cy - 78} ${cx + 68},${cy - 42} ${cx + 54},${cy + 42} ${cx},${cy + 85} ${cx - 54},${cy + 42} ${cx - 68},${cy - 42}"
+                             fill="url(#emblem-${pieceIndex})" stroke="#ffffff" stroke-width="3"/>
+                    <polygon points="${cx},${cy - 34} ${cx + 42},${cy - 14} ${cx},${cy + 6} ${cx - 42},${cy - 14}" fill="#0f172a" stroke="#fde047" stroke-width="2"/>
+                    <rect x="${cx - 22}" y="${cy - 4}" width="44" height="16" rx="4" fill="#1e293b"/>
+                    <line x1="${cx + 36}" y1="${cy - 14}" x2="${cx + 36}" y2="${cy + 16}" stroke="#fbbf24" stroke-width="3"/>
+                    <circle cx="${cx + 36}" cy="${cy + 18}" r="4" fill="#fbbf24"/>
+
+                    <path d="M0,${totalH - 85} Q${cx * 0.5},${totalH - 125} ${cx},${totalH - 85} T${totalW},${totalH - 85} L${totalW},${totalH} L0,${totalH} Z" fill="${p.hill2}"/>
+                    <path d="M0,${totalH - 85} Q${cx * 0.5},${totalH - 125} ${cx},${totalH - 85} T${totalW},${totalH - 85}" fill="none" stroke="${p.accent1}" stroke-width="3" opacity="0.85"/>
+                    <path d="M${cx - 38},${totalH} L${cx - 14},${totalH - 86} L${cx + 14},${totalH - 86} L${cx + 38},${totalH} Z" fill="${p.accent2}" opacity="0.85"/>
+                </svg>
+            `;
+        }
+
+        /**
+         * INISIALISASI APLIKASI
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+            checkUrlQueryParams();
+            lucide.createIcons();
+        });
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed.config) {
+                    appConfig = { ...appConfig, ...parsed.config };
+                    if (!Array.isArray(appConfig.campuses) || appConfig.campuses.length !== TOTAL_BLOCKS) {
+                        appConfig.campuses = JSON.parse(JSON.stringify(DEFAULT_20_CAMPUSES));
+                    }
+                }
+                if (parsed.state) {
+                    appState = { ...appState, ...parsed.state };
+                }
+            } catch (err) {
+                console.error("Gagal membaca localStorage:", err);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    config: appConfig,
+                    state: appState
+                }));
+            } catch (err) {
+                console.error("Gagal menyimpan ke localStorage:", err);
+            }
+        }
+
+        function checkUrlQueryParams() {
+            const params = new URLSearchParams(window.location.search);
+            const codeParam = params.get('code') || params.get('stan');
+            if (codeParam) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+                setTimeout(() => {
+                    processScannedCode(codeParam, 'Tautan QR URL');
+                }, 350);
+            }
+        }
+
+        /**
+         * RENDER SELURUH KOMPONEN UI PESERTA
+         */
+        function renderAll() {
+            document.getElementById('ui-event-title').textContent = appConfig.eventTitle;
+            document.getElementById('ui-event-subtitle').textContent = appConfig.eventSubtitle;
+            renderProgress();
+            renderPuzzleGrid();
+            renderCampusList();
+            lucide.createIcons();
+        }
+
+        function renderProgress() {
+            const count = appState.unlockedIds.length;
+            const percent = Math.round((count / TOTAL_BLOCKS) * 100);
+
+            document.getElementById('header-count').textContent = `${count}/${TOTAL_BLOCKS}`;
+            document.getElementById('progress-percent').textContent = `${percent}%`;
+            document.getElementById('progress-text').textContent = `${count} / ${TOTAL_BLOCKS}`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+
+            const victoryBanner = document.getElementById('victory-banner');
+            const missionHint = document.getElementById('mission-hint');
+
+            if (count === TOTAL_BLOCKS) {
+                victoryBanner.classList.remove('hidden');
+                missionHint.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i><span class="text-emerald-300 font-semibold">Sempurna! Seluruh 20 blok puzzle telah menyatu mulus.</span>`;
+            } else {
+                victoryBanner.classList.add('hidden');
+                missionHint.innerHTML = `<i data-lucide="compass" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i><span>Tersisa <strong>${TOTAL_BLOCKS - count} blok</strong> kampus untuk melengkapi gambar!</span>`;
+            }
+        }
+
+        function renderPuzzleGrid() {
+            const grid = document.getElementById('puzzle-grid');
+            const isComplete = appState.unlockedIds.length === TOTAL_BLOCKS;
+
+            grid.className = `grid grid-cols-5 aspect-[5/4] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800/80 perspective-1000 transition-all duration-700 ${
+                isComplete
+                    ? 'gap-0 p-0 ring-2 ring-amber-400/80 shadow-[0_0_30px_rgba(251,191,36,0.25)]'
+                    : 'gap-1.5 p-1.5'
+            }`;
+
+            grid.innerHTML = appConfig.campuses.map((campus, index) => {
+                const isUnlocked = appState.unlockedIds.includes(campus.id);
+                const isNew = appState.newlyUnlockedId === campus.id;
+
+                if (isUnlocked) {
+                    return `
+                        <button onclick="openCampusModal(${campus.id})" title="#${campus.id} ${campus.name}"
+                            class="relative w-full h-full overflow-hidden focus:outline-none group ${isComplete ? '' : 'rounded-lg ring-1 ring-indigo-400/40'} ${isNew ? 'animate-pop-in z-10' : ''}">
+                            ${getPuzzlePieceGraphic(index)}
+                            ${!isComplete ? `
+                                <span class="absolute bottom-0.5 right-0.5 px-1 rounded bg-slate-950/80 text-[8px] sm:text-[9px] font-mono font-bold text-amber-300 border border-white/10">
+                                    #${campus.id}
+                                </span>
+                            ` : ''}
+                        </button>
+                    `;
+                }
+
+                return `
+                    <button onclick="openCampusModal(${campus.id})" title="#${campus.id} ${campus.name}"
+                        class="relative w-full h-full rounded-lg bg-slate-900/90 hover:bg-slate-800/90 border border-dashed border-slate-700/90 hover:border-indigo-500/60 flex flex-col items-center justify-center p-1 text-center transition-all group active:scale-95 overflow-hidden">
+                        <span class="text-[10px] sm:text-xs font-mono font-extrabold text-indigo-400 group-hover:text-amber-300 leading-none">
+                            ${campus.id}
+                        </span>
+                        <span class="text-[7px] sm:text-[8.5px] text-slate-400 group-hover:text-slate-200 line-clamp-2 leading-tight mt-0.5 px-0.5 font-medium">
+                            ${campus.name}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+
+            appState.newlyUnlockedId = null;
+        }
+
+        function renderCampusList() {
+            const list = document.getElementById('campus-list');
+            const query = (document.getElementById('search-booth-input')?.value || '').toLowerCase().trim();
+
+            const filtered = appConfig.campuses.filter(c =>
+                c.name.toLowerCase().includes(query) ||
+                c.code.toLowerCase().includes(query) ||
+                String(c.id) === query
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="p-4 text-center text-xs text-slate-500 bg-slate-900/50 rounded-2xl border border-slate-800">Kampus tidak ditemukan.</div>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(campus => {
+                const isUnlocked = appState.unlockedIds.includes(campus.id);
+                return `
+                    <div onclick="openCampusModal(${campus.id})"
+                        class="cursor-pointer p-3 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                            isUnlocked
+                                ? 'bg-indigo-950/25 border-indigo-500/30 hover:bg-indigo-950/40'
+                                : 'bg-slate-900/70 border-slate-800/80 hover:bg-slate-900'
+                        }">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-8 h-8 rounded-xl font-mono font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                                isUnlocked
+                                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                    : 'bg-slate-950 text-slate-400 border border-slate-800'
+                            }">
+                                ${isUnlocked ? '<i data-lucide="check" class="w-4 h-4"></i>' : campus.id}
+                            </div>
+                            <div class="min-w-0">
+                                <h4 class="text-xs font-bold truncate ${isUnlocked ? 'text-white' : 'text-slate-200'}">${campus.name}</h4>
+                                <p class="text-[10px] font-mono text-slate-500 truncate">${campus.code}</p>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg shrink-0 ${
+                            isUnlocked
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-slate-800 text-slate-400'
+                        }">
+                            ${isUnlocked ? 'Terbuka' : 'Terkunci'}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        /**
+         * PEMROSESAN KODE QR (MENDUKUNG KAMPUS_01..20, STAN_1..20, ANGKA 1..20, ATAU URL ?code=...)
+         */
+        function processScannedCode(rawText, source = 'Pemindai QR') {
+            if (!rawText) return;
+            const cleaned = rawText.trim().toUpperCase();
+
+            let campus = appConfig.campuses.find(c => c.code.toUpperCase() === cleaned);
+
+            if (!campus) {
+                let idMatch = null;
+                const urlParam = cleaned.match(/[?&](?:CODE|STAN)=(?:KAMPUS[_\-\s]*|STAN[_\-\s]*)?(\d+)/);
+                if (urlParam) {
+                    idMatch = parseInt(urlParam[1], 10);
+                } else {
+                    const directParam = cleaned.match(/^(?:KAMPUS[_\-\s]*|STAN[_\-\s]*)?(\d+)$/);
+                    if (directParam) idMatch = parseInt(directParam[1], 10);
+                }
+                if (idMatch) {
+                    campus = appConfig.campuses.find(c => c.id === idMatch);
+                }
+            }
+
+            if (!campus) {
+                showToast(`Kode QR "${rawText.slice(0, 24)}" tidak terdaftar.`, 'error');
+                return;
+            }
+
+            if (appState.unlockedIds.includes(campus.id)) {
+                showToast(`Blok #${campus.id} (${campus.name}) sudah terbuka sebelumnya.`, 'warning');
+                switchTab('board');
+                return;
+            }
+
+            appState.unlockedIds.push(campus.id);
+            appState.unlockedIds.sort((a, b) => a - b);
+            appState.newlyUnlockedId = campus.id;
+
+            appState.scanLogs.unshift({
+                time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                campusId: campus.id,
+                campusName: campus.name,
+                source: source
+            });
+
+            const completedNow = appState.unlockedIds.length === TOTAL_BLOCKS;
+            if (completedNow && !appState.voucherCode) {
+                const suffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+                appState.voucherCode = `EXPO20-${suffix}`;
+                appState.completedAt = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+            }
+
+            saveState();
+            switchTab('board');
+            renderAll();
+            showToast(`Blok #${campus.id} — ${campus.name} terbuka!`, 'success');
+
+            if (completedNow) {
+                setTimeout(() => {
+                    triggerVictoryCelebration();
+                }, 600);
+            }
+        }
+
+        function handleManualCode(event) {
+            event.preventDefault();
+            const input = document.getElementById('manual-code-input');
+            if (input.value.trim()) {
+                processScannedCode(input.value, 'Input Manual');
+                input.value = '';
+            }
+        }
+
+        /**
+         * SCAN QR DARI FOTO / GALERI (HTML5-QRCODE + FALLBACK JSQR)
+         */
+        function decodeQrWithJsQr(imgElement) {
+            return new Promise((resolve, reject) => {
+                if (typeof jsQR === 'undefined') {
+                    reject(new Error("jsQR tidak tersedia"));
+                    return;
+                }
+                const canvas = document.getElementById('qr-image-canvas');
+                const ctx = canvas.getContext('2d');
+                const maxDim = 1200;
+                const scale = Math.min(1, maxDim / Math.max(imgElement.naturalWidth || 1, imgElement.naturalHeight || 1));
+                canvas.width = Math.max(1, Math.round((imgElement.naturalWidth || 600) * scale));
+                canvas.height = Math.max(1, Math.round((imgElement.naturalHeight || 600) * scale));
+                ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const result = jsQR(imageData.data, imageData.width, imageData.height, {
+                    inversionAttempts: "attemptBoth"
+                });
+
+                if (result && result.data) resolve(result.data);
+                else reject(new Error("QR tidak ditemukan pada gambar"));
+            });
+        }
+
+        async function handleQrImageFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            showToast("Membaca QR Code dari gambar...", "info");
+            try {
+                await stopQrScanner();
+
+                try {
+                    const fileScanner = new Html5Qrcode("qr-file-reader");
+                    const text = await fileScanner.scanFile(file, true);
+                    fileScanner.clear();
+                    processScannedCode(text, 'Foto / Galeri');
+                    return;
+                } catch (_) {
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+
+                    const img = new Image();
+                    const decoded = await new Promise((resolve, reject) => {
+                        img.onload = () => decodeQrWithJsQr(img).then(resolve).catch(reject);
+                        img.onerror = reject;
+                        img.src = dataUrl;
+                    });
+
+                    processScannedCode(decoded, 'Foto / Galeri');
+                }
+            } catch (err) {
+                console.warn("Gagal scan gambar QR:", err);
+                showToast("QR Code tidak terbaca pada foto. Pastikan gambar jelas & utuh.", "error");
+            } finally {
+                event.target.value = "";
+            }
+        }
+
+        /**
+         * KONTROL TAB & KAMERA REAL-TIME
+         */
+        function switchTab(tabName) {
+            ['board', 'scan', 'admin'].forEach(v => {
+                const viewEl = document.getElementById(`view-${v}`);
+                const navEl = document.getElementById(`nav-${v}`);
+                if (viewEl) {
+                    if (v === tabName) viewEl.classList.remove('hidden');
+                    else viewEl.classList.add('hidden');
+                }
+                if (navEl) {
+                    if (v === tabName) {
+                        navEl.classList.add('text-indigo-400', 'bg-indigo-500/10');
+                        navEl.classList.remove('text-slate-400');
+                    } else {
+                        navEl.classList.remove('text-indigo-400', 'bg-indigo-500/10');
+                        navEl.classList.add('text-slate-400');
+                    }
+                }
+            });
+
+            if (tabName === 'scan') startQrScanner();
+            else stopQrScanner();
+
+            if (tabName === 'admin') renderAdminPanel();
+        }
+
+        async function startQrScanner() {
+            const statusBox = document.getElementById('camera-status-box');
+            const overlay = document.getElementById('scanner-overlay');
+            statusBox.classList.add('hidden');
+            overlay.classList.remove('hidden');
+
+            if (isScannerRunning) return;
+
+            try {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("qr-reader");
+                }
+
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 210, height: 210 } },
+                    (decodedText) => {
+                        const now = Date.now();
+                        if (decodedText === lastScannedText && (now - lastScanTime) < 2000) return;
+                        lastScannedText = decodedText;
+                        lastScanTime = now;
+                        processScannedCode(decodedText, 'Kamera Live');
+                    },
+                    () => {}
+                );
+
+                isScannerRunning = true;
+                document.getElementById('btn-cam-text').textContent = "Kamera Aktif";
+            } catch (err) {
+                console.warn("Kamera tidak aktif:", err);
+                isScannerRunning = false;
+                overlay.classList.add('hidden');
+                statusBox.classList.remove('hidden');
+                document.getElementById('btn-cam-text').textContent = "Coba Aktifkan Kamera";
+            }
+        }
+
+        async function stopQrScanner() {
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                    isScannerRunning = false;
+                } catch (err) {
+                    console.warn("Gagal stop kamera:", err);
+                }
+            }
+        }
+
+        async function toggleCamera() {
+            await stopQrScanner();
+            await startQrScanner();
+        }
+
+        /**
+         * PANEL ADMIN PANITIA
+         */
+        function openAdminGate() {
+            if (isAdminAuthenticated) {
+                switchTab('admin');
+                return;
+            }
+            document.getElementById('admin-pin-input').value = '';
+            document.getElementById('admin-pin-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('admin-pin-input').focus(), 100);
+        }
+
+        function closeAdminPinModal() {
+            document.getElementById('admin-pin-modal').classList.add('hidden');
+        }
+
+        function verifyAdminPin(event) {
+            event.preventDefault();
+            const entered = document.getElementById('admin-pin-input').value.trim();
+            if (entered === appConfig.adminPin) {
+                isAdminAuthenticated = true;
+                closeAdminPinModal();
+                switchTab('admin');
+                showToast("Masuk ke Panel Admin.", "success");
+            } else {
+                showToast("PIN admin salah.", "error");
+            }
+        }
+
+        function logoutAdmin() {
+            isAdminAuthenticated = false;
+            switchTab('board');
+            showToast("Keluar dari Panel Admin.", "info");
+        }
+
+        function switchAdminSubTab(subName) {
+            ['general', 'campuses', 'print'].forEach(tab => {
+                const subEl = document.getElementById(`admin-sub-${tab}`);
+                const btnEl = document.getElementById(`admin-tab-${tab}`);
+                if (tab === subName) {
+                    subEl.classList.remove('hidden');
+                    btnEl.className = "py-2 px-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all";
+                } else {
+                    subEl.classList.add('hidden');
+                    btnEl.className = "py-2 px-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition-all";
+                }
+            });
+
+            if (subName === 'print') {
+                renderAdminPrintQRs();
+                renderAdminLogs();
+            }
+        }
+
+        function renderAdminPanel() {
+            document.getElementById('admin-input-title').value = appConfig.eventTitle;
+            document.getElementById('admin-input-subtitle').value = appConfig.eventSubtitle;
+            document.getElementById('admin-input-reward-msg').value = appConfig.rewardMessage;
+            document.getElementById('admin-input-pin').value = appConfig.adminPin;
+
+            updateAdminThemeButtons();
+
+            const previewBox = document.getElementById('custom-img-preview-box');
+            if (appConfig.customImageData) {
+                previewBox.classList.remove('hidden');
+                document.getElementById('custom-img-thumb').src = appConfig.customImageData;
+            } else {
+                previewBox.classList.add('hidden');
+            }
+
+            const editorList = document.getElementById('admin-campus-editor-list');
+            editorList.innerHTML = appConfig.campuses.map(campus => {
+                const isUnlocked = appState.unlockedIds.includes(campus.id);
+                return `
+                    <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono font-bold text-[11px]">Blok #${campus.id}</span>
+                            <button type="button" onclick="toggleCampusLockAdmin(${campus.id})"
+                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold ${isUnlocked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}">
+                                ${isUnlocked ? '✓ Terbuka (Kunci)' : '🔒 Terkunci (Buka)'}
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input id="edit-campus-name-${campus.id}" type="text" value="${campus.name.replace(/"/g, '&quot;')}" placeholder="Nama Kampus"
+                                class="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white font-semibold">
+                            <input id="edit-campus-code-${campus.id}" type="text" value="${campus.code}" placeholder="Kode QR"
+                                class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-amber-300 font-mono uppercase">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            renderAdminPrintQRs();
+            renderAdminLogs();
+            lucide.createIcons();
+        }
+
+        function saveAdminGeneralSettings() {
+            const titleVal = document.getElementById('admin-input-title').value.trim();
+            const subVal = document.getElementById('admin-input-subtitle').value.trim();
+            const rewardVal = document.getElementById('admin-input-reward-msg').value.trim();
+            const pinVal = document.getElementById('admin-input-pin').value.trim();
+
+            if (titleVal) appConfig.eventTitle = titleVal;
+            if (subVal) appConfig.eventSubtitle = subVal;
+            if (rewardVal) appConfig.rewardMessage = rewardVal;
+            if (pinVal && pinVal.length >= 4) appConfig.adminPin = pinVal;
+
+            saveState();
+            renderAll();
+            showToast("Pengaturan acara tersimpan.", "success");
+        }
+
+        function setPuzzleTheme(themeName) {
+            appConfig.puzzleTheme = themeName;
+            appConfig.customImageData = null;
+            saveState();
+            renderAll();
+            renderAdminPanel();
+            showToast(`Preset "${themeName.toUpperCase()}" diterapkan.`, "success");
+        }
+
+        function updateAdminThemeButtons() {
+            ['campus', 'cosmic', 'nusantara'].forEach(t => {
+                const btn = document.getElementById(`theme-btn-${t}`);
+                if (!btn) return;
+                if (!appConfig.customImageData && appConfig.puzzleTheme === t) {
+                    btn.className = "p-2 rounded-xl border border-amber-400 bg-amber-400/15 text-amber-300 text-center text-[11px] font-bold transition-all";
+                } else {
+                    btn.className = "p-2 rounded-xl border border-slate-800 bg-slate-950 text-slate-400 hover:text-white text-center text-[11px] font-bold transition-all";
+                }
+            });
+        }
+
+        function handleCustomPuzzleUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 900;
+                    const scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    appConfig.customImageData = canvas.toDataURL('image/jpeg', 0.82);
+                    saveState();
+                    renderAll();
+                    renderAdminPanel();
+                    showToast("Gambar puzzle kustom dipasang ke 20 blok.", "success");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removeCustomPuzzleImage() {
+            appConfig.customImageData = null;
+            saveState();
+            renderAll();
+            renderAdminPanel();
+            showToast("Kembali ke ilustrasi preset.", "info");
+        }
+
+        function saveAdminCampusEdits() {
+            appConfig.campuses.forEach(campus => {
+                const nameEl = document.getElementById(`edit-campus-name-${campus.id}`);
+                const codeEl = document.getElementById(`edit-campus-code-${campus.id}`);
+                if (nameEl && nameEl.value.trim()) campus.name = nameEl.value.trim();
+                if (codeEl && codeEl.value.trim()) campus.code = codeEl.value.trim().toUpperCase();
+            });
+            saveState();
+            renderAll();
+            renderAdminPrintQRs();
+            showToast("Perubahan 20 kampus tersimpan.", "success");
+        }
+
+        function restoreDefault20Campuses() {
+            appConfig.campuses = JSON.parse(JSON.stringify(DEFAULT_20_CAMPUSES));
+            saveState();
+            renderAll();
+            renderAdminPanel();
+            showToast("Daftar 20 kampus dikembalikan ke default.", "info");
+        }
+
+        function toggleCampusLockAdmin(campusId) {
+            if (appState.unlockedIds.includes(campusId)) {
+                appState.unlockedIds = appState.unlockedIds.filter(id => id !== campusId);
+            } else {
+                appState.unlockedIds.push(campusId);
+                appState.unlockedIds.sort((a, b) => a - b);
+            }
+            saveState();
+            renderAll();
+            renderAdminPanel();
+        }
+
+        function renderAdminPrintQRs() {
+            const container = document.getElementById('print-qr-area');
+            if (!container) return;
+
+            container.innerHTML = appConfig.campuses.map(campus => `
+                <div class="p-3 rounded-xl bg-white text-slate-950 border border-slate-300 flex flex-col items-center text-center justify-between space-y-1.5">
+                    <span class="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded bg-slate-900 text-white">#${campus.id} • ${campus.code}</span>
+                    <div id="print-qr-box-${campus.id}" class="p-1 bg-white"></div>
+                    <p class="font-extrabold text-[11px] leading-tight text-slate-900">${campus.name}</p>
+                    <button type="button" onclick="downloadSingleQrPng(${campus.id})" class="no-print w-full py-1 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px]">
+                        Unduh PNG
+                    </button>
+                </div>
+            `).join('');
+
+            appConfig.campuses.forEach(campus => {
+                const box = document.getElementById(`print-qr-box-${campus.id}`);
+                if (box && typeof QRCode !== 'undefined') {
+                    box.innerHTML = '';
+                    new QRCode(box, {
+                        text: campus.code,
+                        width: 100,
+                        height: 100,
+                        colorDark: "#000000",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                }
+            });
+        }
+
+        function downloadSingleQrPng(campusId) {
+            const campus = appConfig.campuses.find(c => c.id === campusId);
+            const canvas = document.querySelector(`#print-qr-box-${campusId} canvas`);
+            if (!canvas || !campus) return;
+
+            const link = document.createElement('a');
+            link.download = `QR_${campus.code}_${campus.name.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function renderAdminLogs() {
+            const logBox = document.getElementById('admin-scan-logs');
+            if (!logBox) return;
+
+            if (!appState.scanLogs || appState.scanLogs.length === 0) {
+                logBox.innerHTML = `<p class="text-slate-500 text-center py-3">Belum ada log pemindaian.</p>`;
+                return;
+            }
+
+            logBox.innerHTML = appState.scanLogs.map(log => `
+                <div class="p-2 rounded-xl bg-slate-950 border border-slate-800/80 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <span class="font-bold text-emerald-400">#${log.campusId}</span>
+                        <span class="text-slate-200 font-semibold truncate">${log.campusName}</span>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="text-[10px] text-indigo-300 font-semibold block">${log.source}</span>
+                        <span class="text-[10px] font-mono text-slate-500">${log.time}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function clearScanLogs() {
+            appState.scanLogs = [];
+            saveState();
+            renderAdminLogs();
+            showToast("Log aktivitas dibersihkan.", "info");
+        }
+
+        /**
+         * MODAL & EFEK KEMENANGAN
+         */
+        function triggerVictoryCelebration() {
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
+                setTimeout(() => {
+                    confetti({ particleCount: 65, angle: 60, spread: 55, origin: { x: 0 } });
+                    confetti({ particleCount: 65, angle: 120, spread: 55, origin: { x: 1 } });
+                }, 300);
+            }
+            openRewardModal();
+        }
+
+        function openRewardModal() {
+            document.getElementById('reward-custom-message').textContent = appConfig.rewardMessage;
+            document.getElementById('voucher-code').textContent = appState.voucherCode || 'EXPO20-WIN';
+            document.getElementById('voucher-timestamp').textContent = `Diselesaikan pada: ${appState.completedAt || 'Baru saja'}`;
+            document.getElementById('reward-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeRewardModal() {
+            document.getElementById('reward-modal').classList.add('hidden');
+        }
+
+        function copyVoucherCode() {
+            const codeText = document.getElementById('voucher-code').textContent;
+            const input = document.createElement('input');
+            input.value = codeText;
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand('copy');
+            document.body.removeChild(input);
+            showToast(`Kode voucher "${codeText}" disalin.`, 'success');
+        }
+
+        function openCampusModal(campusId) {
+            const campus = appConfig.campuses.find(c => c.id === campusId);
+            if (!campus) return;
+
+            const isUnlocked = appState.unlockedIds.includes(campus.id);
+            document.getElementById('modal-campus-badge').textContent = `BLOK #${campus.id}`;
+
+            const statusEl = document.getElementById('modal-campus-status');
+            if (isUnlocked) {
+                statusEl.textContent = "✓ Terbuka";
+                statusEl.className = "px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs";
+            } else {
+                statusEl.textContent = "🔒 Terkunci";
+                statusEl.className = "px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 font-semibold text-xs";
+            }
+
+            document.getElementById('modal-campus-title').textContent = campus.name;
+            document.getElementById('modal-campus-code-label').textContent = campus.code;
+            document.getElementById('modal-campus-desc').textContent = campus.desc;
+
+            const scanBtn = document.getElementById('modal-action-scan');
+            if (isUnlocked) scanBtn.classList.add('hidden');
+            else scanBtn.classList.remove('hidden');
+
+            document.getElementById('campus-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCampusModal() {
+            document.getElementById('campus-modal').classList.add('hidden');
+        }
+
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function confirmResetProgress() {
+            appState.unlockedIds = [];
+            appState.newlyUnlockedId = null;
+            appState.voucherCode = null;
+            appState.completedAt = null;
+            saveState();
+            closeResetModal();
+            renderAll();
+            showToast("Progres puzzle di-reset (0/20).", 'info');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+                warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+                error: 'bg-rose-950/95 border-rose-500/60 text-rose-200',
+                info: 'bg-slate-900/95 border-indigo-500/60 text-slate-200'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                warning: 'alert-circle',
+                error: 'x-circle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto max-w-sm w-full px-4 py-3 rounded-2xl border backdrop-blur-md shadow-2xl flex items-center gap-2.5 text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-1">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
